@@ -1,0 +1,1207 @@
+<!-- <!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Gesture Recognition</title>
+
+<style>
+
+body{
+    text-align:center;
+    font-family:Arial;
+}
+
+video{
+    border:2px solid black;
+}
+
+#prediction{
+    font-size:30px;
+    font-weight:bold;
+    color:green;
+}
+
+</style>
+
+</head>
+<body>
+
+<h1>Hand Gesture Recognition</h1>
+
+<video id="video" width="640" height="480" autoplay></video>
+
+<canvas
+id="canvas"
+width="640"
+height="480"
+style="display:none">
+</canvas>
+
+<h2>
+Prediction:
+<span id="prediction">
+Waiting...
+</span>
+</h2>
+
+<script>
+
+const video = document.getElementById("video");
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+const prediction = document.getElementById("prediction");
+
+navigator.mediaDevices
+.getUserMedia({video:true})
+.then(stream=>{
+    video.srcObject = stream;
+});
+
+setInterval(sendFrame,1000);
+
+function sendFrame(){
+
+    ctx.drawImage(
+        video,
+        0,
+        0,
+        canvas.width,
+        canvas.height
+    );
+
+    const image = canvas.toDataURL("image/jpeg");
+
+    fetch(
+        "http://localhost:5000/predict",
+        {
+            method:"POST",
+            headers:{
+                "Content-Type":"application/json"
+            },
+            body:JSON.stringify({
+                image:image
+            })
+        }
+    )
+    .then(res=>res.json())
+    .then(data=>{
+
+        prediction.innerText =
+            data.label || "Unknown";
+
+    })
+    .catch(err=>{
+        console.log(err);
+    });
+}
+
+</script>
+
+</body>
+</html> -->
+
+<!-- <!DOCTYPE html>
+<html>
+
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gesture Translator - Real-time Sign Language Recognition</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Inter', 'Segoe UI', sans-serif;
+    background: linear-gradient(-45deg, #ee7752, #e73c7e, #23a6d5, #23d5ab);
+    background-size: 400% 400%;
+    animation: gradientShift 15s ease infinite;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+    position: relative;
+    overflow-x: hidden;
+}
+
+@keyframes gradientShift {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+}
+
+.container {
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(10px);
+    border-radius: 30px;
+    padding: 50px 40px;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.25);
+    max-width: 900px;
+    width: 100%;
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    animation: slideUp 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes slideUp {
+    from {
+        opacity: 0;
+        transform: translateY(30px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.header {
+    text-align: center;
+    margin-bottom: 40px;
+}
+
+h1 {
+    font-size: 3em;
+    font-weight: 700;
+    margin-bottom: 10px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    letter-spacing: -1px;
+}
+
+.subtitle {
+    color: #666;
+    font-size: 14px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+}
+
+.language-selector {
+    margin-bottom: 40px;
+    display: flex;
+    justify-content: center;
+}
+
+select {
+    padding: 14px 24px;
+    border: 2px solid #e0e0e0;
+    border-radius: 12px;
+    font-size: 15px;
+    font-weight: 600;
+    background-color: white;
+    color: #333;
+    cursor: pointer;
+    transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    box-shadow: 0 6px 20px rgba(102, 126, 234, 0.15);
+    appearance: none;
+    padding-right: 40px;
+    background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23667eea' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    background-size: 20px;
+    padding-right: 45px;
+}
+
+select:hover {
+    border-color: #667eea;
+    box-shadow: 0 10px 30px rgba(102, 126, 234, 0.25);
+    transform: translateY(-2px);
+}
+
+select:focus {
+    outline: none;
+    border-color: #764ba2;
+    box-shadow: 0 10px 40px rgba(102, 126, 234, 0.3);
+    transform: translateY(-2px);
+}
+
+.video-section {
+    margin-bottom: 40px;
+}
+
+.video-container {
+    position: relative;
+    border-radius: 20px;
+    overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    padding: 3px;
+    animation: fadeIn 0.8s ease;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: scale(0.95);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+.video-wrapper {
+    background: #000;
+    border-radius: 17px;
+    overflow: hidden;
+    position: relative;
+}
+
+video {
+    width: 100%;
+    height: auto;
+    display: block;
+    border: none;
+}
+
+.recording-indicator {
+    position: absolute;
+    top: 15px;
+    right: 15px;
+    background: rgba(255, 0, 0, 0.7);
+    color: white;
+    padding: 8px 16px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    animation: pulse 1.5s ease-in-out infinite;
+}
+
+.recording-dot {
+    width: 8px;
+    height: 8px;
+    background: white;
+    border-radius: 50%;
+    animation: blink 1s ease-in-out infinite;
+}
+
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.7; }
+}
+
+@keyframes blink {
+    0%, 50%, 100% { opacity: 1; }
+    25%, 75% { opacity: 0.3; }
+}
+
+.results-section {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 25px;
+    margin-top: 30px;
+}
+
+.result-card {
+    background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+    padding: 30px;
+    border-radius: 18px;
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    backdrop-filter: blur(10px);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+}
+
+.result-card:nth-child(1) {
+    background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(102, 126, 234, 0.05) 100%);
+    border: 2px solid rgba(102, 126, 234, 0.2);
+}
+
+.result-card:nth-child(2) {
+    background: linear-gradient(135deg, rgba(240, 147, 251, 0.1) 0%, rgba(240, 147, 251, 0.05) 100%);
+    border: 2px solid rgba(240, 147, 251, 0.2);
+}
+
+.result-card:hover {
+    transform: translateY(-8px);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.15);
+}
+
+.result-card:nth-child(1):hover {
+    border-color: rgba(102, 126, 234, 0.4);
+}
+
+.result-card:nth-child(2):hover {
+    border-color: rgba(240, 147, 251, 0.4);
+}
+
+.result-icon {
+    font-size: 32px;
+    margin-bottom: 12px;
+}
+
+.result-label {
+    font-size: 12px;
+    color: #999;
+    font-weight: 700;
+    margin-bottom: 12px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+}
+
+.result-value {
+    font-size: 26px;
+    font-weight: 700;
+    word-break: break-word;
+    min-height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#prediction {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+
+#translation {
+    background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+
+.status-badge {
+    display: inline-block;
+    background: rgba(34, 197, 94, 0.1);
+    color: #22c55e;
+    padding: 6px 12px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 600;
+    margin-top: 8px;
+    border: 1px solid rgba(34, 197, 94, 0.3);
+}
+
+@media (max-width: 768px) {
+    .container {
+        padding: 30px 20px;
+    }
+
+    h1 {
+        font-size: 2.2em;
+    }
+
+    .results-section {
+        grid-template-columns: 1fr;
+    }
+
+    .result-card {
+        padding: 25px;
+    }
+
+    .result-value {
+        font-size: 22px;
+    }
+}
+
+@media (max-width: 480px) {
+    body {
+        padding: 10px;
+    }
+
+    .container {
+        padding: 25px 15px;
+        border-radius: 20px;
+    }
+
+    h1 {
+        font-size: 1.8em;
+        margin-bottom: 8px;
+    }
+
+    .subtitle {
+        font-size: 12px;
+    }
+
+    select {
+        padding: 12px 20px;
+        font-size: 14px;
+    }
+
+    .result-card {
+        padding: 20px;
+    }
+
+    .result-value {
+        font-size: 18px;
+    }
+}
+
+</style>
+
+</head>
+
+<body>
+
+<div class="container">
+    <div class="header">
+        <div class="subtitle">✨ AI-Powered Recognition</div>
+        <h1>Gesture Translator</h1>
+    </div>
+
+    <div class="language-selector">
+        <select id="language">
+            <option value="en">🇺🇸 English</option>
+            <option value="hi">🇮🇳 Hindi - हिंदी</option>
+            <option value="te">🇮🇳 Telugu - తెలుగు</option>
+            <option value="ta">🇮🇳 Tamil - தமிழ்</option>
+            <option value="kn">🇮🇳 Kannada - ಕನ್ನಡ</option>
+            <option value="ml">🇮🇳 Malayalam - മലയാളം</option>
+            <option value="mr">🇮🇳 Marathi - मराठी</option>
+            <option value="bn">🇧🇩 Bengali - বাংলা</option>
+        </select>
+    </div>
+
+    <div class="video-section">
+        <div class="video-container">
+            <div class="video-wrapper">
+                <video id="video" width="640" height="480" autoplay></video>
+                <div class="recording-indicator">
+                    <span class="recording-dot"></span>
+                    LIVE
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <canvas id="canvas" width="640" height="480" style="display:none"></canvas>
+
+    <div class="results-section">
+        <div class="result-card">
+            <div class="result-icon">🤚</div>
+            <div class="result-label">Detected Gesture</div>
+            <div class="result-value" id="prediction">Waiting...</div>
+        </div>
+        <div class="result-card">
+            <div class="result-icon">💬</div>
+            <div class="result-label">Translation</div>
+            <div class="result-value" id="translation">-</div>
+        </div>
+    </div>
+</div>
+
+<script>
+
+const video = document.getElementById("video");
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+const prediction =
+document.getElementById("prediction");
+
+const translation =
+document.getElementById("translation");
+
+const language =
+document.getElementById("language");
+
+let lastSpoken = "";
+
+navigator.mediaDevices
+.getUserMedia({video:true})
+.then(stream=>{
+    video.srcObject = stream;
+});
+
+setInterval(sendFrame,1000);
+
+function sendFrame(){
+
+    ctx.drawImage(
+        video,
+        0,
+        0,
+        canvas.width,
+        canvas.height
+    );
+
+    const image =
+    canvas.toDataURL("image/jpeg");
+
+    fetch(
+        "http://localhost:5000/predict",
+        {
+            method:"POST",
+            headers:{
+                "Content-Type":"application/json"
+            },
+            body:JSON.stringify({
+                image:image,
+                lang:language.value
+            })
+        }
+    )
+    .then(res=>res.json())
+    .then(data=>{
+        console.log(data);
+        prediction.innerText =
+        data.label || "Unknown";
+
+        translation.innerText =
+        data.translated || "-";
+
+        if(
+            data.label &&
+            data.label !== "No Hand Detected" &&
+            data.label !== lastSpoken &&
+            data.audio
+        ){
+
+            const audio =
+            new Audio(data.audio);
+
+            audio.play();
+
+            lastSpoken =
+            data.label;
+        }
+
+    })
+    .catch(err=>{
+        console.log(err);
+    });
+
+}
+
+</script>
+
+</body>
+</html> -->
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gesture Translator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+<style>
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+    --bg:        #0c0e12;
+    --surface:   #151921;
+    --surface-2: #1c2230;
+    --border:    rgba(255,255,255,0.07);
+    --text:      #f1f5f9;
+    --muted:     #64748b;
+    --amber:     #f59e0b;
+    --amber-dim: rgba(245,158,11,0.15);
+    --sky:       #38bdf8;
+    --rose:      #fb7185;
+    --live:      #ef4444;
+    --radius:    16px;
+    --sidebar:   300px;
+}
+
+html, body {
+    height: 100%;
+    overflow: hidden;
+}
+
+body {
+    font-family: 'Outfit', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+}
+
+/* ── Shell ── */
+.shell {
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+}
+
+/* ══════════════════════════════
+   LEFT SIDEBAR
+══════════════════════════════ */
+.sidebar {
+    width: var(--sidebar);
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 28px 22px 20px;
+    gap: 0;
+}
+
+/* Logo block */
+.logo {
+    margin-bottom: 32px;
+}
+
+.logo-mark {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    background: var(--amber-dim);
+    border: 1px solid rgba(245,158,11,0.3);
+    display: grid;
+    place-items: center;
+    font-size: 24px;
+    margin-bottom: 14px;
+    animation: float 3s ease-in-out infinite;
+}
+
+@keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50%       { transform: translateY(-4px); }
+}
+
+.logo h1 {
+    font-size: 1.35rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+    color: var(--text);
+}
+
+.logo h1 span {
+    color: var(--amber);
+}
+
+.logo p {
+    margin-top: 6px;
+    font-size: 0.78rem;
+    color: var(--muted);
+    line-height: 1.5;
+}
+
+/* Divider */
+.divider {
+    height: 1px;
+    background: var(--border);
+    margin: 24px 0;
+}
+
+/* Language */
+.lang-block label {
+    display: block;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+}
+
+.select-wrap {
+    position: relative;
+}
+
+.select-wrap::before {
+    content: "🌐";
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 14px;
+    pointer-events: none;
+    z-index: 1;
+}
+
+select {
+    width: 100%;
+    appearance: none;
+    padding: 11px 36px 11px 36px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.2s;
+}
+
+.select-wrap::after {
+    content: "";
+    position: absolute;
+    right: 13px;
+    top: 50%;
+    width: 7px;
+    height: 7px;
+    border-right: 2px solid var(--muted);
+    border-bottom: 2px solid var(--muted);
+    transform: translateY(-65%) rotate(45deg);
+    pointer-events: none;
+}
+
+select:hover  { border-color: rgba(245,158,11,0.4); }
+select:focus  { outline: none; border-color: var(--amber); box-shadow: 0 0 0 3px var(--amber-dim); }
+select option { background: #1c2230; }
+
+/* Results in sidebar */
+.results-section {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-height: 0;
+}
+
+.result-card {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    transition: border-color 0.2s;
+}
+
+.result-card:hover { border-color: rgba(255,255,255,0.12); }
+
+.result-card.gesture { border-top: 2px solid var(--amber); }
+.result-card.translate { border-top: 2px solid var(--rose); }
+
+.card-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.card-meta .icon {
+    font-size: 16px;
+}
+
+.card-meta span {
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.result-value {
+    font-size: clamp(1.1rem, 2vw, 1.5rem);
+    font-weight: 800;
+    line-height: 1.25;
+    word-break: break-word;
+}
+
+#prediction {
+    color: var(--amber);
+}
+
+#translation {
+    color: var(--rose);
+}
+
+.sidebar-footer {
+    margin-top: auto;
+    padding-top: 20px;
+    font-size: 0.68rem;
+    color: var(--muted);
+    text-align: center;
+    line-height: 1.6;
+}
+
+.sidebar-footer strong {
+    color: var(--sky);
+    font-weight: 600;
+}
+
+/* ══════════════════════════════
+   RIGHT — CAMERA PANEL
+══════════════════════════════ */
+.camera-panel {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    background:
+        radial-gradient(ellipse 70% 60% at 60% 40%, rgba(245,158,11,0.06), transparent),
+        var(--bg);
+}
+
+.camera-topbar {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--border);
+}
+
+.cam-title {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.live-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: rgba(239,68,68,0.1);
+    border: 1px solid rgba(239,68,68,0.25);
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    color: #fca5a5;
+}
+
+.live-pill::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--live);
+    animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50%       { opacity: 0.5; transform: scale(0.85); }
+}
+
+/* Camera stage — fills all remaining height */
+.camera-stage {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+}
+
+.video-container {
+    position: relative;
+    /* Scale to largest 4:3 that fits the panel */
+    width: min(100%, calc((100vh - 120px) * 4 / 3));
+    aspect-ratio: 4 / 3;
+    max-height: calc(100vh - 120px);
+    border-radius: 20px;
+    overflow: hidden;
+    box-shadow:
+        0 0 0 1px rgba(245,158,11,0.2),
+        0 0 60px rgba(245,158,11,0.08),
+        0 24px 64px rgba(0,0,0,0.6);
+}
+
+/* Corner accents */
+.video-container::before,
+.video-container::after {
+    content: "";
+    position: absolute;
+    width: 24px;
+    height: 24px;
+    z-index: 2;
+    pointer-events: none;
+}
+
+.video-container::before {
+    top: 12px; left: 12px;
+    border-top: 2px solid var(--amber);
+    border-left: 2px solid var(--amber);
+    border-radius: 4px 0 0 0;
+}
+
+.video-container::after {
+    bottom: 12px; right: 12px;
+    border-bottom: 2px solid var(--amber);
+    border-right: 2px solid var(--amber);
+    border-radius: 0 0 4px 0;
+}
+
+.video-wrapper {
+    width: 100%;
+    height: 100%;
+    background: #000;
+}
+
+video {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+    transform: scaleX(-1);
+}
+
+.recording-indicator {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(0,0,0,0.6);
+    backdrop-filter: blur(6px);
+    font-size: 0.62rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    color: #fff;
+    border: 1px solid rgba(255,255,255,0.1);
+}
+
+.recording-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--live);
+    animation: pulse 1.4s infinite;
+}
+
+.camera-hint {
+    flex-shrink: 0;
+    text-align: center;
+    padding: 0 24px 18px;
+    font-size: 0.78rem;
+    color: var(--muted);
+}
+
+.camera-hint em {
+    color: var(--amber);
+    font-style: normal;
+    font-weight: 600;
+}
+
+/* ══════════════════════════════
+   MOBILE
+══════════════════════════════ */
+@media (max-width: 720px) {
+    html, body { overflow: auto; }
+
+    .shell {
+        flex-direction: column;
+        height: auto;
+        min-height: 100vh;
+        overflow: visible;
+    }
+
+    .sidebar {
+        width: 100%;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+        padding: 20px 18px;
+    }
+
+    .logo { margin-bottom: 20px; }
+
+    .results-section {
+        flex-direction: row;
+        gap: 10px;
+    }
+
+    .result-card { flex: 1; padding: 14px; }
+
+    .result-value { font-size: 1rem; }
+
+    .sidebar-footer { display: none; }
+
+    .camera-stage { padding: 16px; }
+
+    .video-container {
+        width: 100%;
+        max-height: 55vw;
+        aspect-ratio: 4/3;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+
+<body>
+
+<div class="shell">
+
+    <!-- ── Sidebar ── -->
+    <aside class="sidebar">
+
+        <div class="logo">
+            <div class="logo-mark">🤚</div>
+            <h1>Gesture<br><span>Translator</span></h1>
+            <p>Real-time sign language recognition with instant translation.</p>
+        </div>
+
+        <div class="lang-block">
+            <label for="language">Output Language</label>
+            <div class="select-wrap">
+                <select id="language">
+                    <option value="en">🇺🇸 English</option>
+                    <option value="hi">🇮🇳 Hindi - हिंदी</option>
+                    <option value="te">🇮🇳 Telugu - తెలుగు</option>
+                    <option value="ta">🇮🇳 Tamil - தமிழ்</option>
+                    <option value="kn">🇮🇳 Kannada - ಕನ್ನಡ</option>
+                    <option value="ml">🇮🇳 Malayalam - മലയാളം</option>
+                    <option value="mr">🇮🇳 Marathi - मराठी</option>
+                    <option value="bn">🇧🇩 Bengali - বাংলা</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="results-section">
+            <div class="result-card gesture">
+                <div class="card-meta">
+                    <span class="icon">🤚</span>
+                    <span>Detected Gesture</span>
+                </div>
+                <div class="result-value" id="prediction">Waiting...</div>
+            </div>
+            <div class="result-card translate">
+                <div class="card-meta">
+                    <span class="icon">💬</span>
+                    <span>Translation</span>
+                </div>
+                <div class="result-value" id="translation">-</div>
+            </div>
+        </div>
+
+        <p class="sidebar-footer">
+            Powered by <strong>local AI</strong><br>
+            Updates every second
+        </p>
+
+    </aside>
+
+    <!-- ── Camera panel ── -->
+    <main class="camera-panel">
+
+        <div class="camera-topbar">
+            <span class="cam-title">Camera Feed</span>
+            <span class="live-pill">LIVE</span>
+        </div>
+
+        <div class="camera-stage">
+            <div class="video-container">
+                <div class="video-wrapper">
+                    <video id="video" width="640" height="480" autoplay></video>
+                    <div class="recording-indicator">
+                        <span class="recording-dot"></span>
+                        REC
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <p class="camera-hint">
+            Position your hand in the frame — keep it <em>well-lit</em> and <em>centered</em> for best results.
+        </p>
+
+    </main>
+
+</div>
+
+<canvas id="canvas" width="640" height="480" style="display:none"></canvas>
+
+<script>
+
+const video = document.getElementById("video");
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+const prediction =
+document.getElementById("prediction");
+
+const translation =
+document.getElementById("translation");
+
+const language =
+document.getElementById("language");
+
+let lastSpoken = "";
+
+navigator.mediaDevices
+.getUserMedia({video:true})
+.then(stream=>{
+    video.srcObject = stream;
+});
+
+setInterval(sendFrame,1000);
+
+function sendFrame(){
+
+    ctx.drawImage(
+        video,
+        0,
+        0,
+        canvas.width,
+        canvas.height
+    );
+
+    const image =
+    canvas.toDataURL("image/jpeg");
+
+    fetch(
+        "http://localhost:5000/predict",
+        {
+            method:"POST",
+            headers:{
+                "Content-Type":"application/json"
+            },
+            body:JSON.stringify({
+                image:image,
+                lang:language.value
+            })
+        }
+    )
+    .then(res=>res.json())
+    .then(data=>{
+        console.log(data);
+        prediction.innerText =
+        data.label || "Unknown";
+
+        translation.innerText =
+        data.translated || "-";
+
+        if(
+            data.label &&
+            data.label !== "No Hand Detected" &&
+            data.label !== lastSpoken &&
+            data.audio
+        ){
+
+            const audio =
+            new Audio(data.audio);
+
+            audio.play();
+
+            lastSpoken =
+            data.label;
+        }
+
+    })
+    .catch(err=>{
+        console.log(err);
+    });
+
+}
+
+</script>
+
+</body>
+</html>
