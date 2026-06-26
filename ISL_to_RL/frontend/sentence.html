@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gesture Sentence Builder</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    /* ── Tokens ── */
+    :root {
+      --bg:         #0b0f1a;
+      --surface:    #111827;
+      --surface2:   #1a2236;
+      --border:     #1e2d45;
+      --accent:     #6366f1;
+      --accent-dim: #312e81;
+      --green:      #10b981;
+      --red:        #ef4444;
+      --orange:     #f59e0b;
+      --text:       #f1f5f9;
+      --muted:      #64748b;
+      --chip-bg:    #1e2a45;
+      --chip-border:#334155;
+      --radius:     14px;
+      --radius-sm:  8px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px 16px 48px;
+      background-image:
+        radial-gradient(ellipse 80% 50% at 50% -10%, #1e1b4b55 0%, transparent 70%);
+    }
+
+    h1, h2, h3, .label {
+      font-family: 'Space Grotesk', sans-serif;
+    }
+
+    /* ── Layout ── */
+    .wrapper {
+      max-width: 720px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* ── Header ── */
+    .header {
+      text-align: center;
+      padding: 8px 0 4px;
+    }
+    .header h1 {
+      font-size: clamp(1.5rem, 4vw, 2rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, #a5b4fc 0%, #818cf8 60%, #c084fc 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .header p {
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-top: 4px;
+    }
+
+    /* ── Card ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .card-body { padding: 16px; }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .card-header .label {
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #818cf8;
+    }
+
+    /* ── Language Row ── */
+    .lang-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+    }
+    .lang-row label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .lang-row select {
+      flex: 1;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px 12px;
+      font-size: 0.85rem;
+      color: var(--text);
+      outline: none;
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+    .lang-row select:focus { border-color: var(--accent); }
+
+    /* ── Video Panel ── */
+    .video-wrap {
+      position: relative;
+      background: #000;
+      aspect-ratio: 16/9;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .video-wrap video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    canvas { display: none; }
+
+    .cam-placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      color: var(--muted);
+    }
+    .cam-placeholder .icon { font-size: 3rem; }
+    .cam-placeholder p { font-size: 0.85rem; }
+    .cam-placeholder.hidden { display: none; }
+
+    /* Recording badge */
+    .rec-badge {
+      position: absolute;
+      top: 12px; left: 12px;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      background: #dc2626dd;
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      font-family: 'Space Grotesk', sans-serif;
+    }
+    .rec-badge.show { display: flex; }
+    .rec-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: #fff;
+      animation: ping 1s ease-in-out infinite;
+    }
+    @keyframes ping {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50%       { opacity: 0.4; transform: scale(0.7); }
+    }
+
+    /* Last gesture overlay */
+    .gesture-overlay {
+      position: absolute;
+      bottom: 12px; left: 12px;
+      background: #00000099;
+      backdrop-filter: blur(6px);
+      border-radius: var(--radius-sm);
+      padding: 6px 12px;
+      font-size: 0.82rem;
+      display: none;
+    }
+    .gesture-overlay.show { display: block; }
+    .gesture-overlay span { color: #a5b4fc; font-weight: 600; }
+
+    /* Capture flash */
+    .capture-flash {
+      position: absolute;
+      inset: 0;
+      background: #fff;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.05s;
+    }
+    .capture-flash.flash { opacity: 0.18; }
+
+    /* ── Button styles ── */
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+    }
+    .btn {
+      flex: 1;
+      padding: 11px 16px;
+      border-radius: var(--radius-sm);
+      font-size: 0.85rem;
+      font-weight: 600;
+      font-family: 'Space Grotesk', sans-serif;
+      border: none;
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s, transform 0.1s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+    .btn-primary  { background: var(--accent);  color: #fff; }
+    .btn-primary:hover:not(:disabled)  { background: #4f46e5; }
+    .btn-ghost    { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+    .btn-ghost:hover:not(:disabled)    { background: #1f2d40; }
+    .btn-green    { background: #059669; color: #fff; }
+    .btn-green:hover:not(:disabled)    { background: #047857; }
+    .btn-red      { background: var(--red); color: #fff; animation: pulse-red 1.2s ease-in-out infinite; }
+    @keyframes pulse-red {
+      0%, 100% { box-shadow: 0 0 0 0 #ef444455; }
+      50%       { box-shadow: 0 0 0 6px transparent; }
+    }
+    .btn-red:hover:not(:disabled) { background: #dc2626; }
+
+    /* ── Chips ── */
+    .chips-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      min-height: 40px;
+    }
+    .empty-chips {
+      color: var(--muted);
+      font-size: 0.82rem;
+      font-style: italic;
+      padding: 4px 0;
+    }
+    .chip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--chip-bg);
+      border: 1px solid var(--chip-border);
+      border-radius: var(--radius-sm);
+      padding: 6px 10px;
+      font-size: 0.83rem;
+      font-weight: 500;
+      color: #c7d2fe;
+      transition: border-color 0.15s;
+    }
+    .chip:hover { border-color: #6366f1; }
+    .chip-idx {
+      font-size: 0.68rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .chip-remove {
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 1rem;
+      line-height: 1;
+      padding: 0 0 1px 2px;
+      transition: color 0.15s;
+    }
+    .chip-remove:hover { color: var(--red); }
+
+    .chips-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 12px;
+    }
+    .badge {
+      font-size: 0.7rem;
+      font-weight: 600;
+      font-family: 'Space Grotesk', sans-serif;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid;
+    }
+    .badge-blue   { background: #1e3a5f33; color: #93c5fd; border-color: #1d4ed833; }
+    .badge-green  { background: #06422333; color: #6ee7b7; border-color: #05963633; }
+    .badge-orange { background: #4520003a; color: #fcd34d; border-color: #d9770633; }
+
+    .btn-rebuild {
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: #818cf8;
+      font-size: 0.78rem;
+      font-weight: 600;
+      font-family: 'Space Grotesk', sans-serif;
+      padding: 5px 12px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .btn-rebuild:hover { background: var(--surface2); border-color: var(--accent); }
+    .btn-rebuild:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .btn-clear {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 0.75rem;
+      cursor: pointer;
+      transition: color 0.15s;
+      padding: 0;
+    }
+    .btn-clear:hover { color: var(--red); }
+
+    /* ── Sentence output ── */
+    .sentence-card {
+      background: linear-gradient(135deg, #1a1f3a 0%, #1e1b40 100%);
+      border: 1px solid #3730a355;
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+    .sentence-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .sentence-text {
+      font-size: clamp(1.1rem, 3vw, 1.4rem);
+      font-weight: 600;
+      font-family: 'Space Grotesk', sans-serif;
+      color: #e0e7ff;
+      line-height: 1.5;
+      margin-bottom: 16px;
+    }
+    .sentence-actions {
+      display: flex;
+      gap: 8px;
+    }
+    .btn-sm {
+      padding: 7px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 0.8rem;
+      font-weight: 600;
+      font-family: 'Space Grotesk', sans-serif;
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.15s;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .btn-sm:hover:not(:disabled) { background: #1f2d40; }
+    .btn-sm:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* Loading */
+    .loading-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: #818cf8;
+      font-size: 0.85rem;
+    }
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid #3730a355;
+      border-top-color: #818cf8;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Error ── */
+    .error-box {
+      background: #450a0a44;
+      border: 1px solid #7f1d1d55;
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      color: #fca5a5;
+      font-size: 0.83rem;
+      display: none;
+    }
+    .error-box.show { display: block; }
+
+    /* ── Footer hint ── */
+    .hint {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.72rem;
+      line-height: 1.7;
+      padding-bottom: 8px;
+    }
+
+    /* ── Toast ── */
+    .toast {
+      position: fixed;
+      bottom: 24px; right: 24px;
+      background: #1e2d45;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 18px;
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: var(--text);
+      transform: translateY(80px);
+      opacity: 0;
+      transition: transform 0.25s, opacity 0.25s;
+      pointer-events: none;
+      z-index: 99;
+    }
+    .toast.show { transform: translateY(0); opacity: 1; }
+  </style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+
+<div class="wrapper">
+
+  <!-- Header -->
+  <div class="header">
+    <h1>✋ Gesture Sentence Builder</h1>
+    <p>Record gestures one by one · AI assembles them into a sentence</p>
+  </div>
+
+  <!-- Language -->
+  <div class="lang-row">
+    <label for="lang">Output language</label>
+    <select id="lang">
+      <option value="en">English</option>
+      <option value="hi">Hindi</option>
+      <option value="es">Spanish</option>
+      <option value="fr">French</option>
+      <option value="de">German</option>
+      <option value="ar">Arabic</option>
+      <option value="zh-cn">Chinese</option>
+      <option value="ja">Japanese</option>
+      <option value="ta">Tamil</option>
+      <option value="kn">Kannada</option>
+      <option value="te">Telugu</option>
+    </select>
+  </div>
+
+  <!-- Camera -->
+  <div class="card">
+    <div class="video-wrap" id="videoWrap">
+      <video id="video" muted playsinline></video>
+
+      <div class="cam-placeholder" id="placeholder">
+        <div class="icon">📷</div>
+        <p>Camera not started</p>
+      </div>
+
+      <div class="rec-badge" id="recBadge">
+        <div class="rec-dot"></div>
+        Recording…
+      </div>
+
+      <div class="gesture-overlay" id="gestureOverlay">
+        Detected: <span id="lastGestureLabel">—</span>
+      </div>
+
+      <div class="capture-flash" id="captureFlash"></div>
+    </div>
+
+    <div class="btn-row" id="btnRow">
+      <button class="btn btn-primary" id="btnCamera" onclick="toggleCamera()">
+        Start Camera
+      </button>
+      <button class="btn btn-green" id="btnRecord" onclick="startRecording()" disabled>
+        ▶ Start Recording
+      </button>
+    </div>
+  </div>
+
+  <!-- Collected Gestures -->
+  <div class="card">
+    <div class="card-body">
+      <div class="card-header">
+        <span class="label">Collected Gestures</span>
+        <button class="btn-clear" id="btnClear" onclick="clearAll()" style="display:none">Clear all</button>
+      </div>
+
+      <div class="chips-wrap" id="chipsWrap">
+        <p class="empty-chips" id="emptyChips">No gestures yet — start recording to collect them.</p>
+      </div>
+
+      <div class="chips-footer" id="chipsFooter" style="display:none">
+        <span class="badge badge-blue" id="wordCount"></span>
+        <button class="btn-rebuild" id="btnRebuild" onclick="buildSentence()">↺ Rebuild Sentence</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sentence Output -->
+  <div class="sentence-card" id="sentenceCard" style="display:none">
+    <div class="sentence-header">
+      <span class="label" style="color:#a5b4fc">Generated Sentence</span>
+      <span class="badge" id="sourceTag"></span>
+    </div>
+    <div id="sentenceLoading" class="loading-row" style="display:none">
+      <div class="spinner"></div>
+      Generating sentence with AI…
+    </div>
+    <p class="sentence-text" id="sentenceText"></p>
+    <div class="sentence-actions">
+      <button class="btn-sm" id="btnSpeak" onclick="speakSentence()">🔊 Speak</button>
+      <button class="btn-sm" onclick="copySentence()">📋 Copy</button>
+    </div>
+  </div>
+
+  <!-- Error -->
+  <div class="error-box" id="errorBox"></div>
+
+  <!-- Hint -->
+  <p class="hint">
+    Start Camera → Start Recording → show gestures (auto-captures every 1.5 s) → Stop & Build<br>
+    Hover any word chip to remove it · Rebuild resubmits the same words to AI
+  </p>
+
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ── Config ──────────────────────────────────────────────────────────────────
+const PREDICT_URL      = "http://localhost:5000/predict";
+const SENTENCE_URL     = "http://localhost:5001/build-sentence";
+const CAPTURE_INTERVAL = 1500; // ms
+
+// ── State ────────────────────────────────────────────────────────────────────
+let isStreaming  = false;
+let isRecording  = false;
+let captureTimer = null;
+let gestures     = [];
+let isSpeaking   = false;
+
+// ── DOM refs ─────────────────────────────────────────────────────────────────
+const video          = document.getElementById("video");
+const canvas         = document.getElementById("canvas");
+const ctx            = canvas.getContext("2d");
+const placeholder    = document.getElementById("placeholder");
+const recBadge       = document.getElementById("recBadge");
+const gestureOverlay = document.getElementById("gestureOverlay");
+const lastGestureLabel = document.getElementById("lastGestureLabel");
+const captureFlash   = document.getElementById("captureFlash");
+const btnCamera      = document.getElementById("btnCamera");
+const btnRecord      = document.getElementById("btnRecord");
+const chipsWrap      = document.getElementById("chipsWrap");
+const emptyChips     = document.getElementById("emptyChips");
+const chipsFooter    = document.getElementById("chipsFooter");
+const wordCount      = document.getElementById("wordCount");
+const btnClear       = document.getElementById("btnClear");
+const btnRebuild     = document.getElementById("btnRebuild");
+const sentenceCard   = document.getElementById("sentenceCard");
+const sentenceLoading= document.getElementById("sentenceLoading");
+const sentenceText   = document.getElementById("sentenceText");
+const sourceTag      = document.getElementById("sourceTag");
+const btnSpeak       = document.getElementById("btnSpeak");
+const errorBox       = document.getElementById("errorBox");
+const langSel        = document.getElementById("lang");
+const toast          = document.getElementById("toast");
+
+// ── Camera ───────────────────────────────────────────────────────────────────
+async function toggleCamera() {
+  if (!isStreaming) {
+    clearError();
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      video.srcObject = stream;
+      await video.play();
+      isStreaming = true;
+      placeholder.classList.add("hidden");
+      btnCamera.textContent = "Stop Camera";
+      btnCamera.classList.replace("btn-primary", "btn-ghost");
+      btnRecord.disabled = false;
+    } catch (e) {
+      showError("Camera access denied. Please allow camera permissions.");
+    }
+  } else {
+    if (isRecording) stopRecording(false);
+    video.srcObject?.getTracks().forEach(t => t.stop());
+    video.srcObject = null;
+    isStreaming = false;
+    placeholder.classList.remove("hidden");
+    btnCamera.textContent = "Start Camera";
+    btnCamera.classList.replace("btn-ghost", "btn-primary");
+    btnRecord.disabled = true;
+    gestureOverlay.classList.remove("show");
+  }
+}
+
+// ── Capture & predict ────────────────────────────────────────────────────────
+async function captureAndPredict() {
+  if (!video.readyState || video.readyState < 2) return;
+
+  canvas.width  = video.videoWidth;
+  canvas.height = video.videoHeight;
+  ctx.drawImage(video, 0, 0);
+  const imageData = canvas.toDataURL("image/jpeg", 0.8);
+
+  // Flash effect
+  captureFlash.classList.add("flash");
+  setTimeout(() => captureFlash.classList.remove("flash"), 120);
+
+  try {
+    const res  = await fetch(PREDICT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ image: imageData, lang: langSel.value }),
+    });
+    const data = await res.json();
+
+    const label = data.label || "—";
+    lastGestureLabel.textContent = label;
+    gestureOverlay.classList.add("show");
+
+    if (label && label !== "No Hand Detected") {
+      gestures.push(label);
+      renderChips();
+    }
+  } catch (e) {
+    showError("Prediction failed: " + e.message);
+  }
+}
+
+// ── Recording ────────────────────────────────────────────────────────────────
+function startRecording() {
+  clearGestures();
+  clearSentence();
+  clearError();
+  isRecording = true;
+
+  recBadge.classList.add("show");
+  btnRecord.textContent = "⏹ Stop & Build Sentence";
+  btnRecord.classList.replace("btn-green", "btn-red");
+  btnRecord.onclick = () => stopRecording(true);
+  langSel.disabled = true;
+
+  captureAndPredict();
+  captureTimer = setInterval(captureAndPredict, CAPTURE_INTERVAL);
+}
+
+function stopRecording(build = true) {
+  clearInterval(captureTimer);
+  captureTimer = null;
+  isRecording  = false;
+
+  recBadge.classList.remove("show");
+  btnRecord.textContent = "▶ Start Recording";
+  btnRecord.classList.replace("btn-red", "btn-green");
+  btnRecord.onclick = startRecording;
+  langSel.disabled = false;
+
+  if (build && gestures.length > 0) buildSentence();
+}
+
+// ── Chips render ─────────────────────────────────────────────────────────────
+function renderChips() {
+  // Clear existing chips (keep emptyChips node)
+  Array.from(chipsWrap.children).forEach(c => {
+    if (c !== emptyChips) c.remove();
+  });
+
+  if (gestures.length === 0) {
+    emptyChips.style.display = "";
+    chipsFooter.style.display = "none";
+    btnClear.style.display    = "none";
+    return;
+  }
+
+  emptyChips.style.display  = "none";
+  chipsFooter.style.display = "flex";
+  btnClear.style.display    = "";
+  wordCount.textContent     = `${gestures.length} word${gestures.length !== 1 ? "s" : ""}`;
+
+  gestures.forEach((word, i) => {
+    const chip = document.createElement("div");
+    chip.className = "chip";
+    chip.innerHTML = `
+      <span class="chip-idx">${i + 1}</span>
+      ${escHtml(word)}
+      <button class="chip-remove" title="Remove" onclick="removeGesture(${i})">×</button>
+    `;
+    chipsWrap.appendChild(chip);
+  });
+}
+
+function removeGesture(index) {
+  gestures.splice(index, 1);
+  renderChips();
+  clearSentence();
+}
+
+function clearGestures() {
+  gestures = [];
+  renderChips();
+}
+
+function clearAll() {
+  clearGestures();
+  clearSentence();
+  clearError();
+}
+
+// ── Sentence builder ─────────────────────────────────────────────────────────
+async function buildSentence() {
+  if (!gestures.length) return;
+  clearError();
+
+  sentenceCard.style.display   = "block";
+  sentenceLoading.style.display= "flex";
+  sentenceText.style.display   = "none";
+  document.querySelector(".sentence-actions").style.display = "none";
+  btnRebuild.disabled = true;
+
+  try {
+    const res  = await fetch(SENTENCE_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ gestures, lang: langSel.value }),
+    });
+    const data = await res.json();
+
+    if (data.error) {
+      showError("Sentence builder: " + data.error);
+      sentenceCard.style.display = "none";
+    } else {
+      sentenceText.textContent = data.sentence;
+      sentenceText.style.display = "";
+      document.querySelector(".sentence-actions").style.display = "flex";
+
+      const src = data.source;
+      sourceTag.textContent  = src === "gemini" ? "✦ Gemini" : "⚙ Fallback";
+      sourceTag.className    = `badge ${src === "gemini" ? "badge-green" : "badge-orange"}`;
+      if (data.warning) showError("Gemini unavailable, used fallback. " + data.warning);
+    }
+  } catch (e) {
+    showError("Could not reach sentence builder: " + e.message);
+    sentenceCard.style.display = "none";
+  } finally {
+    sentenceLoading.style.display = "none";
+    btnRebuild.disabled = false;
+  }
+}
+
+function clearSentence() {
+  sentenceCard.style.display = "none";
+  sentenceText.textContent   = "";
+  sourceTag.textContent      = "";
+}
+
+// ── Speak ────────────────────────────────────────────────────────────────────
+function speakSentence() {
+  const text = sentenceText.textContent;
+  if (!text || !window.speechSynthesis) return;
+  window.speechSynthesis.cancel();
+  const utt = new SpeechSynthesisUtterance(text);
+  utt.lang  = langSel.value;
+  utt.onstart = () => { isSpeaking = true;  btnSpeak.textContent = "🔊 Speaking…"; btnSpeak.disabled = true; };
+  utt.onend   = () => { isSpeaking = false; btnSpeak.textContent = "🔊 Speak";     btnSpeak.disabled = false; };
+  window.speechSynthesis.speak(utt);
+}
+
+// ── Copy ─────────────────────────────────────────────────────────────────────
+function copySentence() {
+  const text = sentenceText.textContent;
+  if (!text) return;
+  navigator.clipboard.writeText(text).then(() => showToast("Copied!"));
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function showError(msg) {
+  errorBox.textContent = "⚠ " + msg;
+  errorBox.classList.add("show");
+}
+function clearError() {
+  errorBox.textContent = "";
+  errorBox.classList.remove("show");
+}
+function escHtml(s) {
+  return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+
+let toastTimer;
+function showToast(msg) {
+  toast.textContent = msg;
+  toast.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove("show"), 2000);
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+renderChips();
+</script>
+</body>
+</html>
